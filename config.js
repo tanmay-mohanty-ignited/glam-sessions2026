@@ -2,7 +2,7 @@
 window.PORTAL_CONFIG = {
   // Apps Script web app URL (ends in /exec). Leave empty to run in preview mode
   // with sample-data.js; submissions are then not saved anywhere.
-  API_URL: "",
+  API_URL: "https://script.google.com/macros/s/AKfycbyYn_fkpTElKxr21_xODhomczwmv4n3gFP6RCJ4VdroP1uNxmfqw9BsiO7gZ4JskRvb/exec",
 
   GLAM_URL: "https://alumniconnect.iima.ac.in/glam.php",
   EMAIL_DOMAIN: "iima.ac.in",
