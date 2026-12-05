@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parallel Sessions · GLAM 2026 · IIM Ahmedabad</title>
+  <meta name="description" content="Choose the parallel sessions you'd like to attend at the IIMA Global Alumni Meet 2026.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/400.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/400-italic.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/500.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/600.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/700.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/800.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top">
+      <img class="brand-logo" src="images/iima-logo.svg" alt="IIMA">
+      <span class="brand-text">
+        <strong>GLAM 2026<span class="brand-extra"> · Parallel Sessions</span></strong>
+        <small>Indian Institute of Management Ahmedabad</small>
+      </span>
+    </a>
+    <div class="topbar-actions">
+      <span class="badge" id="previewBadge" hidden>PREVIEW</span>
+      <a class="btn btn-sm" data-glam-link href="#" target="_blank" rel="noopener">GLAM 2026 page <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="wrap">
+    <h1>PARALLEL SESSIONS</h1>
+    <p class="hero-sub" id="heroDates">Global Alumni Meet 2026 · IIM Ahmedabad</p>
+    <p class="hero-tag"><span aria-hidden="true">♥</span> Several conversations, one afternoon. Tell us which ones you'd like to join.</p>
+  </div>
+</section>
+
+<main class="wrap main">
+
+  <div class="intro-grid">
+    <div class="card intro">
+      <p class="eyebrow">How it works</p>
+      <ol class="steps">
+        <li><span class="step-num">1</span><div><strong>Add your details.</strong> Name, IIMA email and phone number.</div></li>
+        <li><span class="step-num">2</span><div><strong>Pick your sessions.</strong> Some run at the same time, so you can choose only one session from each overlapping group.</div></li>
+        <li><span class="step-num">3</span><div><strong>Submit.</strong> Changed your mind? Submit again with the same email and your new choices replace the old ones.</div></li>
+      </ol>
+      <p class="intro-foot">Looking for the full GLAM programme? <a data-glam-link href="#" target="_blank" rel="noopener">Visit the GLAM 2026 page</a>.</p>
+    </div>
+    <div class="card countdown-card" id="countdownCard" hidden>
+      <p class="eyebrow eyebrow-center"><span aria-hidden="true">⧗</span> Sessions begin in</p>
+      <div class="countdown" id="countdown">
+        <div class="cd-tile"><b data-cd="d">0</b><span>Days</span></div>
+        <div class="cd-tile"><b data-cd="h">0</b><span>Hours</span></div>
+        <div class="cd-tile"><b data-cd="m">0</b><span>Minutes</span></div>
+        <div class="cd-tile"><b data-cd="s">0</b><span>Seconds</span></div>
+      </div>
+      <p class="cd-note">until the red bricks welcome you home</p>
+    </div>
+  </div>
+
+  <form id="form" novalidate>
+    <section class="block" aria-labelledby="detailsTitle">
+      <p class="eyebrow">Step 1</p>
+      <h2 id="detailsTitle">Your details</h2>
+      <div class="card fields">
+        <div class="field">
+          <label for="name">Full name</label>
+          <input id="name" name="name" type="text" autocomplete="name" maxlength="120" required>
+          <p class="field-error" id="nameError"></p>
+        </div>
+        <div class="field">
+          <label for="email">IIMA email</label>
+          <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@iima.ac.in" required>
+          <p class="field-error" id="emailError"></p>
+        </div>
+        <div class="field">
+          <label for="phone">Phone number</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210" maxlength="25" required>
+          <p class="field-hint">Include the country code if you're outside India.</p>
+          <p class="field-error" id="phoneError"></p>
+        </div>
+        <!-- Honeypot: hidden from people, bots fill it in. -->
+        <div class="hp" aria-hidden="true">
+          <label for="website">Website</label>
+          <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="sessionsTitle">
+      <p class="eyebrow">Step 2</p>
+      <h2 id="sessionsTitle">Choose your sessions</h2>
+      <p class="block-lead" id="sessionsLead">Sessions that overlap in time can't both be chosen. If you pick one that clashes with an earlier choice, we'll swap it for you.</p>
+      <div id="sessions">
+        <div class="card state-card"><div class="spinner" aria-hidden="true"></div><p>Loading sessions…</p></div>
+      </div>
+      <p class="sr-only" id="liveMsg" aria-live="polite"></p>
+    </section>
+
+    <div class="submit-bar" id="submitBar">
+      <div class="submit-summary">
+        <strong id="selCount">No sessions selected</strong>
+        <span id="selList" class="muted"></span>
+      </div>
+      <button type="submit" class="btn btn-lg" id="submitBtn">Submit my choices</button>
+    </div>
+    <p class="form-error" id="formError" role="alert"></p>
+  </form>
+
+  <section class="card done" id="done" hidden tabindex="-1" aria-labelledby="doneTitle">
+    <div class="done-icon" aria-hidden="true">✓</div>
+    <h2 id="doneTitle">Thank you!</h2>
+    <p class="done-lead" id="doneLead"></p>
+    <ul class="done-list" id="doneList"></ul>
+    <p class="muted">Want to change something? Submit again with the same email. Your latest choices are the ones we keep.</p>
+    <div class="done-actions">
+      <button type="button" class="btn btn-outline" id="editBtn">Change my choices</button>
+      <a class="btn" data-glam-link href="#" target="_blank" rel="noopener">Back to GLAM 2026 <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+</main>
+
+<section class="brick-band">
+  <div class="wrap">
+    <p class="brick-quote">“Sixty years. Every batch. One campus.”</p>
+    <p class="brick-sub">See you at the red bricks.</p>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div>
+      <strong>Indian Institute of Management Ahmedabad</strong>
+      <p>Vastrapur, Ahmedabad, Gujarat 380015, India</p>
+    </div>
+    <div class="footer-links">
+      <a data-glam-link href="#" target="_blank" rel="noopener">GLAM 2026</a>
+      <a href="https://www.iima.ac.in" target="_blank" rel="noopener">iima.ac.in</a>
+    </div>
+  </div>
+  <div class="wrap footer-copy">© <span id="year">2026</span> Indian Institute of Management Ahmedabad. All rights reserved.</div>
+</footer>
+
+<dialog class="bio-dialog" id="bioDialog" aria-labelledby="bioName">
+  <button type="button" class="dialog-close" id="bioClose" aria-label="Close">×</button>
+  <div class="bio-head">
+    <div class="bio-photo" id="bioPhoto"></div>
+    <div>
+      <p class="eyebrow" id="bioRole"></p>
+      <h3 id="bioName"></h3>
+      <p class="bio-meta" id="bioMeta"></p>
+    </div>
+  </div>
+  <div class="bio-body" id="bioBody"></div>
+  <p class="bio-sessions" id="bioSessions"></p>
+</dialog>
+
+<script src="config.js"></script>
+<script src="sample-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
