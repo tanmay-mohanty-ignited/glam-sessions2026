@@ -295,12 +295,14 @@
   }
   function validateFields() {
     const name = $("#name").value.trim(), email = $("#email").value.trim(), phone = $("#phone").value.trim();
+    const programme = $("#programme").value;
     const ok = [
       setFieldError("name", name.length < 2 ? "Please enter your full name." : ""),
       setFieldError("email", !email ? "Please enter your IIMA email."
         : !validEmail(email, CFG.EMAIL_DOMAIN) ? `Please use your @${CFG.EMAIL_DOMAIN} email address.` : ""),
       setFieldError("phone", !phone ? "Please enter your phone number."
         : !validPhone(phone) ? "That doesn't look like a valid phone number." : ""),
+      setFieldError("programme", !programme ? "Please choose your programme or role." : ""),
     ];
     return ok.every(Boolean);
   }
@@ -330,6 +332,7 @@
       name: $("#name").value.trim(),
       email: $("#email").value.trim().toLowerCase(),
       phone: $("#phone").value.trim(),
+      programme: $("#programme").value,
       eventIds: chosen.map((ev) => ev.id),
       website: $("#website").value, // honeypot
     };
@@ -338,7 +341,7 @@
     try {
       const res = payload.website ? { ok: true } : await postSubmission(payload);
       if (!res || !res.ok) throw new Error((res && res.error) || "Something went wrong. Please try again.");
-      store.set({ name: payload.name, email: payload.email, phone: payload.phone, eventIds: payload.eventIds });
+      store.set({ name: payload.name, email: payload.email, phone: payload.phone, programme: payload.programme, eventIds: payload.eventIds });
       showDone(payload, chosen, res);
     } catch (err) {
       $("#formError").textContent = err instanceof TypeError
@@ -417,6 +420,7 @@
     const last = store.get();
     if (last) {
       $("#name").value = last.name || ""; $("#email").value = last.email || ""; $("#phone").value = last.phone || "";
+      if (last.programme) $("#programme").value = last.programme;
       state.selected = (last.eventIds || []).filter((id) => state.model.byId[id]);
     }
     syncSelectionUI();
@@ -445,7 +449,7 @@
     $("#bioClose").addEventListener("click", () => dlg.close ? dlg.close() : dlg.removeAttribute("open"));
     dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 
-    ["name", "email", "phone"].forEach((id) => $("#" + id).addEventListener("input", () => { if (state.attempted) validateFields(); }));
+    ["name", "email", "phone", "programme"].forEach((id) => $("#" + id).addEventListener("input", () => { if (state.attempted) validateFields(); }));
     $("#form").addEventListener("submit", onSubmit);
     $("#editBtn").addEventListener("click", () => {
       $("#done").hidden = true; $("#form").hidden = false;
