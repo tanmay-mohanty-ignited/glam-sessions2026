@@ -10,6 +10,18 @@ window.PORTAL_CONFIG = {
   // Set to "iima.ac.in" to allow only IIMA addresses. Must match EMAIL_DOMAIN in Code.gs.
   EMAIL_DOMAIN: "",
 
+  // The "I am" choices and the Programme / Role options each one shows.
+  // "Other" (with a "please specify" box) is added to every list automatically.
+  // `key` is what goes in a link to preselect a choice, e.g. .../?as=alumni
+  GROUPS: [
+    { id: "Alumni", label: "Alumni", key: "alumni",
+      options: ["PGP & PGP-FABM", "PGP DUBAI", "PGPX", "BPGP", "BPGP: BA&AI", "AGP", "PhD"] },
+    { id: "Student", label: "Current student", key: "student",
+      options: ["PGP & PGP-FABM", "PGP DUBAI", "PGPX", "BPGP", "BPGP: BA&AI", "AGP", "PhD"] },
+    { id: "Faculty / Staff", label: "Faculty / Staff", key: "staff",
+      options: ["FACULTY", "STAFF (AA / RA)"] },
+  ],
+
   // "no-clash": pick any number of sessions as long as none overlap in time.
   // "single":   pick exactly one session in total.
   // Must match SELECTION_MODE in apps-script/Code.gs.
