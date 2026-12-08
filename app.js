@@ -7,7 +7,7 @@
 
   const CFG = Object.assign({
     API_URL: "", GLAM_URL: "", EMAIL_DOMAIN: "",
-    SELECTION_MODE: "no-clash", COUNTDOWN_TO: "", PHOTO_DIR: "images/speakers/",
+    SELECTION_MODE: "no-clash", COUNTDOWN_TO: "", PHOTO_DIR: "images/speakers/", GROUPS: [],
   }, (typeof window !== "undefined" && window.PORTAL_CONFIG) || {});
 
   /* ================= pure logic (unit-tested in tools/test_logic.js) ================= */
@@ -295,18 +295,64 @@
     input.setAttribute("aria-invalid", msg ? "true" : "false");
     return !msg;
   }
+  /* ---------- "I am" selector + Programme / Role (options come from GROUPS in config.js) ---------- */
+
+  const selectedGroup = () => { const r = $("input[name=group]:checked"); return r ? r.value : ""; };
+
+  function renderGroups() {
+    $("#group").innerHTML = CFG.GROUPS.map((g) =>
+      `<label class="seg"><input type="radio" name="group" value="${esc(g.id)}"><span>${esc(g.label || g.id)}</span></label>`).join("");
+  }
+
+  /** Ticks the group and fills the Programme dropdown with that group's options plus "Other".
+   *  Keeps the current programme if it's still in the new list. */
+  function setGroup(id) {
+    const g = CFG.GROUPS.find((x) => x.id === id);
+    $$("input[name=group]").forEach((r) => { r.checked = r.value === id; });
+    const sel = $("#programme"), keep = sel.value;
+    const opts = g ? (g.options || []).concat("Other") : [];
+    sel.innerHTML = `<option value="" selected disabled>${g ? "Select your programme or role" : "Choose an option under “I am” first"}</option>` +
+      opts.map((o) => `<option>${esc(o)}</option>`).join("");
+    sel.disabled = !g;
+    sel.value = opts.includes(keep) ? keep : "";
+    syncOther();
+  }
+
+  /** Shows the "please specify" box only when "Other" is picked. */
+  function syncOther() {
+    const box = $("#programmeOther"), show = $("#programme").value === "Other";
+    box.hidden = !show;
+    if (!show) { box.value = ""; box.setAttribute("aria-invalid", "false"); }
+  }
+
+  /** What gets saved: the option itself, or "Other: <what they typed>". */
+  function programmeValue() {
+    const v = $("#programme").value;
+    return v === "Other" ? "Other: " + $("#programmeOther").value.trim() : v;
+  }
+
   function validateFields() {
-    const name = $("#name").value.trim(), email = $("#email").value.trim(), phone = $("#phone").value.trim();
-    const programme = $("#programme").value;
+    const name = $("#name").value.trim(), email = $("#email").value.trim();
+    const group = selectedGroup();
+    const prog = $("#programme").value, other = $("#programmeOther").value.trim();
+
+    $("#groupError").textContent = group ? "" : "Please choose one.";
+    $("#group").setAttribute("aria-invalid", group ? "false" : "true");
+
+    const progMsg = !prog ? (group ? "Please choose your programme or role." : "Choose an option under “I am” first.")
+      : prog === "Other" && !other ? "Please specify your programme or role." : "";
+    $("#programmeError").textContent = progMsg;
+    $("#programme").setAttribute("aria-invalid", !prog && group ? "true" : "false");
+    $("#programmeOther").setAttribute("aria-invalid", prog === "Other" && !other ? "true" : "false");
+
     const ok = [
+      !!group,
       setFieldError("name", name.length < 2 ? "Please enter your full name." : ""),
-      setFieldError("email", !email ? "Please enter your email address."
+      setFieldError("email", !email ? "Please enter your registered email."
         : !validEmail(email, CFG.EMAIL_DOMAIN)
           ? (CFG.EMAIL_DOMAIN ? `Please use your @${CFG.EMAIL_DOMAIN} email address.` : "That doesn't look like a valid email address.")
           : ""),
-      setFieldError("phone", !phone ? "Please enter your phone number."
-        : !validPhone(phone) ? "That doesn't look like a valid phone number." : ""),
-      setFieldError("programme", !programme ? "Please choose your programme or role." : ""),
+      !progMsg,
     ];
     return ok.every(Boolean);
   }
@@ -324,7 +370,11 @@
     state.attempted = true;
     $("#formError").textContent = "";
     const fieldsOk = validateFields();
-    if (!fieldsOk) { $("[aria-invalid='true']").focus(); return; }
+    if (!fieldsOk) {
+      const bad = $("[aria-invalid='true']");
+      if (bad) (bad.id === "group" ? $("input", bad) : bad).focus();
+      return;
+    }
     if (!state.selected.length) {
       $("#formError").textContent = "Please choose at least one session.";
       $("#sessionsTitle").scrollIntoView({ block: "start" });
@@ -335,8 +385,9 @@
     const payload = {
       name: $("#name").value.trim(),
       email: $("#email").value.trim().toLowerCase(),
-      phone: $("#phone").value.trim(),
-      programme: $("#programme").value,
+      phone: $("#phone").value.trim(),   // optional
+      group: selectedGroup(),
+      programme: programmeValue(),
       eventIds: chosen.map((ev) => ev.id),
       website: $("#website").value, // honeypot
     };
@@ -345,7 +396,8 @@
     try {
       const res = payload.website ? { ok: true } : await postSubmission(payload);
       if (!res || !res.ok) throw new Error((res && res.error) || "Something went wrong. Please try again.");
-      store.set({ name: payload.name, email: payload.email, phone: payload.phone, programme: payload.programme, eventIds: payload.eventIds });
+      store.set({ name: payload.name, email: payload.email, phone: payload.phone, group: payload.group,
+        programmeChoice: $("#programme").value, programmeOther: $("#programmeOther").value.trim(), eventIds: payload.eventIds });
       showDone(payload, chosen, res);
     } catch (err) {
       $("#formError").textContent = err instanceof TypeError
@@ -398,6 +450,8 @@
   async function boot() {
     $$("[data-glam-link]").forEach((a) => { a.href = CFG.GLAM_URL; });
     $("#year").textContent = new Date().getFullYear();
+    renderGroups();
+    setGroup("");
     if (!CFG.API_URL) $("#previewBadge").hidden = false;
     if (MODE === "single") $("#sessionsLead").textContent = "Pick the one session you'd most like to attend.";
     startCountdown();
@@ -424,9 +478,17 @@
     const last = store.get();
     if (last) {
       $("#name").value = last.name || ""; $("#email").value = last.email || ""; $("#phone").value = last.phone || "";
-      if (last.programme) $("#programme").value = last.programme;
+      if (last.group) setGroup(last.group);
+      if (last.programmeChoice) {
+        $("#programme").value = last.programmeChoice; syncOther();
+        $("#programmeOther").value = last.programmeOther || "";
+      }
       state.selected = (last.eventIds || []).filter((id) => state.model.byId[id]);
     }
+    // A link like ?as=alumni preselects "I am" (unless this browser already chose one).
+    const asParam = new URLSearchParams(location.search).get("as");
+    const fromLink = asParam && CFG.GROUPS.find((g) => (g.key || g.id).toLowerCase() === asParam.toLowerCase());
+    if (fromLink && !selectedGroup()) setGroup(fromLink.id);
     syncSelectionUI();
 
     // Event delegation for everything inside the session list.
@@ -453,7 +515,11 @@
     $("#bioClose").addEventListener("click", () => dlg.close ? dlg.close() : dlg.removeAttribute("open"));
     dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 
-    ["name", "email", "phone", "programme"].forEach((id) => $("#" + id).addEventListener("input", () => { if (state.attempted) validateFields(); }));
+    $("#group").addEventListener("change", (e) => {
+      if (e.target.name === "group") { setGroup(e.target.value); if (state.attempted) validateFields(); }
+    });
+    $("#programme").addEventListener("change", () => { syncOther(); if ($("#programme").value === "Other") $("#programmeOther").focus(); });
+    ["name", "email", "phone", "programme", "programmeOther"].forEach((id) => $("#" + id).addEventListener("input", () => { if (state.attempted) validateFields(); }));
     $("#form").addEventListener("submit", onSubmit);
     $("#editBtn").addEventListener("click", () => {
       $("#done").hidden = true; $("#form").hidden = false;
