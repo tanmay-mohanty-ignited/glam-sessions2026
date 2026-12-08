@@ -5,7 +5,10 @@ window.PORTAL_CONFIG = {
   API_URL: "https://script.google.com/macros/s/AKfycbyYn_fkpTElKxr21_xODhomczwmv4n3gFP6RCJ4VdroP1uNxmfqw9BsiO7gZ4JskRvb/exec",
 
   GLAM_URL: "https://alumniconnect.iima.ac.in/glam.php",
-  EMAIL_DOMAIN: "iima.ac.in",
+
+  // "" = any email is accepted (the box still suggests you@iima.ac.in).
+  // Set to "iima.ac.in" to allow only IIMA addresses. Must match EMAIL_DOMAIN in Code.gs.
+  EMAIL_DOMAIN: "",
 
   // "no-clash": pick any number of sessions as long as none overlap in time.
   // "single":   pick exactly one session in total.
