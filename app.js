@@ -1,55 +1,531 @@
-/* =====================================================================
-   Paste this whole block at the END of styles.css.
-   Adds: "I am" selector, "(optional)" label, "Other" box, dropdown styling.
-   Safe to paste even if some dropdown styles are already in your file.
-   ===================================================================== */
+/* GLAM 2026 · Parallel Sessions portal
+ * Flow: load data (Apps Script or sample) → render sessions grouped by day →
+ * clash-aware selection → validate → POST to Apps Script → confirmation.
+ */
+(function () {
+  "use strict";
 
-/* Details card: 2 columns on desktop; the "I am" row spans both */
-@media (min-width: 901px) {
-  .fields { grid-template-columns: repeat(2, 1fr); column-gap: 28px; }
-}
-.field-full { grid-column: 1 / -1; }
+  const CFG = Object.assign({
+    API_URL: "", GLAM_URL: "", EMAIL_DOMAIN: "",
+    SELECTION_MODE: "no-clash", COUNTDOWN_TO: "", PHOTO_DIR: "images/speakers/", GROUPS: [],
+  }, (typeof window !== "undefined" && window.PORTAL_CONFIG) || {});
 
-/* "I am" selector: pill buttons built on real radio inputs */
-fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
-fieldset.field legend { font-weight: 700; font-size: 14px; margin-bottom: 8px; padding: 0; }
-.segmented { display: flex; flex-wrap: wrap; gap: 10px; }
-.seg { position: relative; cursor: pointer; }
-.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; padding: 0; pointer-events: none; }
-.seg span {
-  display: inline-flex; align-items: center; gap: 9px; padding: 10px 18px 10px 14px;
-  border: 1px solid #D0D5DD; border-radius: 999px; background: #fff;
-  font: 600 14.5px var(--font); color: var(--ink); user-select: none;
-  transition: background .15s, border-color .15s, color .15s;
-}
-.seg span::before {
-  content: ""; width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box;
-  border: 2px solid #98A2B3; background: #fff; transition: border-color .15s, background .15s;
-}
-.seg:hover span { border-color: var(--navy); }
-.seg input:checked + span { background: var(--navy); border-color: var(--navy); color: #fff; }
-.seg input:checked + span::before { border-color: #fff; background: radial-gradient(circle, #fff 0 3px, var(--navy) 3.5px); }
-.seg input:focus-visible + span { outline: 3px solid rgba(27, 47, 110, .35); outline-offset: 2px; }
-.segmented[aria-invalid="true"] .seg span { border-color: var(--brick); }
+  /* ================= pure logic (unit-tested in tools/test_logic.js) ================= */
 
-/* "(optional)" next to a label */
-.optional { font-weight: 500; color: var(--muted); }
+  const toMin = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
 
-/* Programme / Role dropdown */
-.field select {
-  width: 100%; font: 500 15px var(--font); color: var(--ink);
-  padding: 12px 42px 12px 14px; border-radius: var(--radius-sm); border: 1px solid #D0D5DD;
-  background-color: #fff; cursor: pointer; appearance: none; -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231B2F6E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 14px center;
-}
-.field select:hover { border-color: #98A2B3; }
-.field select:focus-visible { outline: 3px solid rgba(27, 47, 110, .35); outline-offset: 2px; }
-.field select:invalid { color: #98A2B3; }
-.field select option { color: var(--ink); }
-.field select:disabled { background-color: var(--bg); cursor: not-allowed; }
-.field select[aria-invalid="true"] { border-color: var(--brick); background-color: #FFF8F8; }
+  /** Two sessions clash if they share a date and their time ranges overlap.
+   *  Touching ranges (14:00–14:45 and 14:45–15:30) do NOT clash. */
+  function overlaps(a, b, mode) {
+    if (a.id === b.id) return false;
+    if (mode === "single") return true;
+    return a.date === b.date && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
+  }
 
-/* "Please specify" box under the dropdown, shown only for "Other" */
-#programmeOther { margin-top: 10px; }
-#programmeOther[hidden] { display: none; }
+  /** Selecting `newId` drops every already-selected session it clashes with. */
+  function applySelection(selectedIds, newId, byId, mode) {
+    const next = byId[newId];
+    const removed = selectedIds.filter((id) => id !== newId && overlaps(byId[id], next, mode));
+    const selected = selectedIds.filter((id) => !removed.includes(id) && id !== newId).concat(newId);
+    return { selected, removed };
+  }
+
+  function clashesWith(ev, selectedIds, byId, mode) {
+    return selectedIds.filter((id) => id !== ev.id).map((id) => byId[id]).filter((s) => overlaps(ev, s, mode));
+  }
+
+  function fmtTime(t) {
+    const m = toMin(t); let h = Math.floor(m / 60); const mm = m % 60;
+    const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
+    return { text: h + ":" + String(mm).padStart(2, "0"), ap };
+  }
+  function fmtRange(s, e) {
+    const a = fmtTime(s), b = fmtTime(e);
+    return a.ap === b.ap ? `${a.text} – ${b.text} ${b.ap}` : `${a.text} ${a.ap} – ${b.text} ${b.ap}`;
+  }
+  const parseDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+  const fmtDate = (iso, opts) => parseDate(iso).toLocaleDateString("en-IN",
+    opts || { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  /** Any valid email. If `domain` is set (e.g. "iima.ac.in"), it must also end with @domain. */
+  function validEmail(email, domain) {
+    const s = String(email).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) return false;
+    return !domain || new RegExp("@" + domain.replace(/\./g, "\\.") + "$", "i").test(s);
+  }
+  function validPhone(p) {
+    const s = String(p).trim();
+    if (!/^\+?[\d\s\-()]+$/.test(s)) return false;
+    const digits = s.replace(/\D/g, "");
+    return digits.length >= 10 && digits.length <= 15;
+  }
+
+  /** Joins speakers onto events, drops incomplete rows, sorts, groups by date. */
+  function normalise(raw) {
+    const speakersById = {};
+    (raw.speakers || []).forEach((s) => { if (s && s.id) speakersById[String(s.id).trim()] = s; });
+    const pick = (ids) => (ids || []).map((id) => speakersById[String(id).trim()]).filter(Boolean);
+    const events = (raw.events || [])
+      .filter((e) => e && e.id && e.title && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.start && e.end && toMin(e.end) > toMin(e.start))
+      .map((e) => Object.assign({}, e, { speakers: pick(e.speakerIds), moderators: pick(e.moderatorIds) }))
+      .sort((a, b) => a.date.localeCompare(b.date) || toMin(a.start) - toMin(b.start) || a.title.localeCompare(b.title));
+    const byId = {}; events.forEach((e) => { byId[e.id] = e; });
+    const days = [];
+    events.forEach((e) => {
+      let day = days.find((d) => d.date === e.date);
+      if (!day) { day = { date: e.date, events: [] }; days.push(day); }
+      day.events.push(e);
+    });
+    return { events, byId, days, speakersById };
+  }
+
+  const logic = { toMin, overlaps, applySelection, clashesWith, fmtTime, fmtRange, validEmail, validPhone, normalise };
+  if (typeof module !== "undefined" && module.exports) module.exports = logic;
+  if (typeof document === "undefined") return;
+
+  /* ================= UI ================= */
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const initials = (name) => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem("glam-portal-last") || "null"); } catch (e) { return null; } },
+    set(v) { try { localStorage.setItem("glam-portal-last", JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+  };
+
+  const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  const ICON_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+  const ICON_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+
+  const state = { model: null, selected: [], attempted: false };
+  const listTitles = (evs) => {
+    const q = evs.map((e) => `“${e.title}”`);
+    return q.length > 1 ? q.slice(0, -1).join(", ") + " and " + q[q.length - 1] : q[0];
+  };
+  const MODE = CFG.SELECTION_MODE === "single" ? "single" : "no-clash";
+
+  function photoUrl(p) {
+    if (!p) return "";
+    return /^https?:\/\//i.test(p) ? p : CFG.PHOTO_DIR + encodeURIComponent(p);
+  }
+  function avatar(sp) {
+    const url = photoUrl(sp.photo);
+    return `<span class="avatar" data-initials="${esc(initials(sp.name))}">${url
+      ? `<img src="${esc(url)}" alt="" loading="lazy">` : esc(initials(sp.name))}</span>`;
+  }
+
+  /* ---------- rendering ---------- */
+
+  function personRow(sp, isMod) {
+    const info = [sp.batch, sp.designation].filter(Boolean).join(" · ");
+    return `<button type="button" class="person" data-sid="${esc(sp.id)}" aria-label="Read bio of ${esc(sp.name)}">
+      ${avatar(sp)}
+      <span class="person-text">
+        <span class="person-name">${esc(sp.name)}${isMod ? '<span class="tag-mod">Moderator</span>' : ""}</span>
+        ${info ? `<span class="person-info">${esc(info)}</span>` : ""}
+      </span>
+      <span class="person-more">Bio ›</span>
+    </button>`;
+  }
+
+  function sessionCard(ev) {
+    const people = ev.speakers.map((s) => personRow(s, false)).concat(ev.moderators.map((s) => personRow(s, true))).join("");
+    const inputId = "pick-" + ev.id;
+    return `<article class="card session" id="session-${esc(ev.id)}" data-id="${esc(ev.id)}">
+      <div class="session-top">
+        <span class="theme">${esc(ev.theme || "Session")}</span>
+        <label class="pick" for="${esc(inputId)}">
+          <input type="checkbox" id="${esc(inputId)}" value="${esc(ev.id)}" aria-describedby="clash-${esc(ev.id)}">
+          <span class="pick-box" aria-hidden="true"></span><span class="pick-text">Select</span>
+        </label>
+      </div>
+      <h4>${esc(ev.title)}</h4>
+      <ul class="meta">
+        <li>${ICON_CAL}${esc(fmtDate(ev.date, { weekday: "short", day: "numeric", month: "short" }))}</li>
+        <li>${ICON_CLOCK}${esc(fmtRange(ev.start, ev.end))}</li>
+        ${ev.venue ? `<li>${ICON_PIN}${esc(ev.venue)}</li>` : ""}
+      </ul>
+      ${ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ""}
+      ${people ? `<div class="people">${people}</div>` : ""}
+      <p class="clash-note" id="clash-${esc(ev.id)}"></p>
+    </article>`;
+  }
+
+  function glance(day) {
+    if (day.events.length < 2) return "";
+    const lo = Math.floor(Math.min(...day.events.map((e) => toMin(e.start))) / 30) * 30;
+    const hi = Math.ceil(Math.max(...day.events.map((e) => toMin(e.end))) / 30) * 30;
+    const span = Math.max(hi - lo, 30);
+    const step = span <= 240 ? 30 : 60;
+    const ticks = [];
+    for (let t = lo; t <= hi; t += step) {
+      const hh = String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+      const f = fmtTime(hh);
+      ticks.push(`<span style="left:${((t - lo) / span) * 100}%">${f.text}${t === lo || t === hi ? " " + f.ap : ""}</span>`);
+    }
+    const rows = day.events.map((e) => {
+      const left = ((toMin(e.start) - lo) / span) * 100;
+      const width = ((toMin(e.end) - toMin(e.start)) / span) * 100;
+      return `<button type="button" class="glance-row" data-goto="${esc(e.id)}" title="${esc(e.title)} · ${esc(fmtRange(e.start, e.end))}">
+        <span class="glance-label">${esc(e.title)}</span>
+        <span class="glance-track" style="--tick:${(step / span) * 100}%">
+          <span class="glance-bar" style="left:${left}%;width:${width}%">${esc(fmtRange(e.start, e.end))}</span>
+        </span>
+      </button>`;
+    }).join("");
+    return `<div class="card glance">
+      <p class="glance-title">At a glance</p>
+      <div class="glance-axis"><span></span><div class="glance-ticks">${ticks.join("")}</div></div>
+      ${rows}
+    </div>`;
+  }
+
+  function renderSessions() {
+    const { days } = state.model;
+    const box = $("#sessions");
+    if (!days.length) {
+      box.innerHTML = `<div class="card state-card"><p>Sessions will appear here soon. Please check back later.</p></div>`;
+      return;
+    }
+    box.innerHTML = days.map((day) => {
+      const lo = day.events.reduce((m, e) => (toMin(e.start) < toMin(m) ? e.start : m), day.events[0].start);
+      const hi = day.events.reduce((m, e) => (toMin(e.end) > toMin(m) ? e.end : m), day.events[0].end);
+      const n = day.events.length;
+      return `<div class="day">
+        <div class="day-head"><h3>${esc(fmtDate(day.date))}</h3><span>${n} session${n > 1 ? "s" : ""} · ${esc(fmtRange(lo, hi))}</span></div>
+        ${glance(day)}
+        <div class="session-grid">${day.events.map(sessionCard).join("")}</div>
+      </div>`;
+    }).join("");
+  }
+
+  function renderHero() {
+    const { days, events } = state.model;
+    if (!events.length) return;
+    if (days.length === 1) {
+      const d = days[0];
+      const lo = d.events.reduce((m, e) => (toMin(e.start) < toMin(m) ? e.start : m), d.events[0].start);
+      const hi = d.events.reduce((m, e) => (toMin(e.end) > toMin(m) ? e.end : m), d.events[0].end);
+      $("#heroDates").textContent = `Global Alumni Meet 2026 · ${fmtDate(d.date)} · ${fmtRange(lo, hi)}`;
+    } else {
+      $("#heroDates").textContent = "Global Alumni Meet 2026 · " +
+        days.map((d) => fmtDate(d.date, { day: "numeric", month: "short" })).join(", ");
+    }
+  }
+
+  /* ---------- selection ---------- */
+
+  function syncSelectionUI() {
+    const { byId } = state.model;
+    const sel = state.selected;
+    $$(".session").forEach((card) => {
+      const ev = byId[card.dataset.id];
+      const on = sel.includes(ev.id);
+      card.classList.toggle("is-selected", on);
+      $("input", card).checked = on;
+      $(".pick-text", card).textContent = on ? "Selected" : "Select";
+      const clashes = on ? [] : clashesWith(ev, sel, byId, MODE);
+      card.classList.toggle("is-clash", clashes.length > 0);
+      $(".clash-note", card).textContent = clashes.length
+        ? (MODE === "single"
+          ? `You've picked “${clashes[0].title}”. Choosing this one will replace it.`
+          : `Overlaps with your ${clashes.length > 1 ? "picks" : "pick"} ${listTitles(clashes)}. Choosing this one will swap ${clashes.length > 1 ? "them" : "it"} out.`)
+        : "";
+    });
+    $$(".glance-row").forEach((row) => {
+      const id = row.dataset.goto;
+      row.classList.toggle("is-selected", sel.includes(id));
+      row.classList.toggle("is-clash", !sel.includes(id) && clashesWith(byId[id], sel, byId, MODE).length > 0);
+    });
+    const n = sel.length;
+    $("#selCount").textContent = n ? `${n} session${n > 1 ? "s" : ""} selected` : "No sessions selected";
+    $("#selList").textContent = sel.map((id) => byId[id]).sort((a, b) => a.date.localeCompare(b.date) || toMin(a.start) - toMin(b.start))
+      .map((e) => e.title).join(" · ");
+    if (n && state.attempted) $("#formError").textContent = "";
+  }
+
+  function toggle(id, on) {
+    const { byId } = state.model;
+    if (on) {
+      const { selected, removed } = applySelection(state.selected, id, byId, MODE);
+      state.selected = selected;
+      if (removed.length) {
+        const msg = `Swapped out ${listTitles(removed.map((r) => byId[r]))} because ${removed.length > 1 ? "they overlap" : "it overlaps"} with your new pick.`;
+        toast(msg); $("#liveMsg").textContent = msg;
+      }
+    } else {
+      state.selected = state.selected.filter((x) => x !== id);
+    }
+    syncSelectionUI();
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    let t = $(".toast");
+    if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3800);
+  }
+
+  /* ---------- bio dialog ---------- */
+
+  function openBio(sid) {
+    const { speakersById, events } = state.model;
+    const sp = speakersById[sid]; if (!sp) return;
+    const sessions = events.filter((e) => e.speakers.includes(sp) || e.moderators.includes(sp));
+    const isModOnly = sessions.length && sessions.every((e) => e.moderators.includes(sp));
+    $("#bioPhoto").innerHTML = avatar(sp);
+    $("#bioRole").textContent = isModOnly ? "Moderator" : "Speaker";
+    $("#bioName").textContent = sp.name;
+    $("#bioMeta").textContent = [sp.batch, sp.designation].filter(Boolean).join(" · ");
+    $("#bioBody").innerHTML = String(sp.bio || "Bio coming soon.").split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join("");
+    $("#bioSessions").innerHTML = sessions.length
+      ? "<strong>At GLAM:</strong> " + sessions.map((e) => `${esc(e.title)} (${esc(fmtRange(e.start, e.end))}, ${esc(e.venue)})`).join("; ")
+      : "";
+    const dlg = $("#bioDialog");
+    if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+  }
+
+  /* ---------- form ---------- */
+
+  function setFieldError(id, msg) {
+    const input = $("#" + id);
+    $("#" + id + "Error").textContent = msg || "";
+    input.setAttribute("aria-invalid", msg ? "true" : "false");
+    return !msg;
+  }
+  /* ---------- "I am" selector + Programme / Role (options come from GROUPS in config.js) ---------- */
+
+  const selectedGroup = () => { const r = $("input[name=group]:checked"); return r ? r.value : ""; };
+
+  function renderGroups() {
+    $("#group").innerHTML = CFG.GROUPS.map((g) =>
+      `<label class="seg"><input type="radio" name="group" value="${esc(g.id)}"><span>${esc(g.label || g.id)}</span></label>`).join("");
+  }
+
+  /** Ticks the group and fills the Programme dropdown with that group's options plus "Other".
+   *  Keeps the current programme if it's still in the new list. */
+  function setGroup(id) {
+    const g = CFG.GROUPS.find((x) => x.id === id);
+    $$("input[name=group]").forEach((r) => { r.checked = r.value === id; });
+    const sel = $("#programme"), keep = sel.value;
+    const opts = g ? (g.options || []).concat("Other") : [];
+    sel.innerHTML = `<option value="" selected disabled>${g ? "Select your programme or role" : "Choose an option under “I am” first"}</option>` +
+      opts.map((o) => `<option>${esc(o)}</option>`).join("");
+    sel.disabled = !g;
+    sel.value = opts.includes(keep) ? keep : "";
+    syncOther();
+  }
+
+  /** Shows the "please specify" box only when "Other" is picked. */
+  function syncOther() {
+    const box = $("#programmeOther"), show = $("#programme").value === "Other";
+    box.hidden = !show;
+    if (!show) { box.value = ""; box.setAttribute("aria-invalid", "false"); }
+  }
+
+  /** What gets saved: the option itself, or "Other: <what they typed>". */
+  function programmeValue() {
+    const v = $("#programme").value;
+    return v === "Other" ? "Other: " + $("#programmeOther").value.trim() : v;
+  }
+
+  function validateFields() {
+    const name = $("#name").value.trim(), email = $("#email").value.trim();
+    const group = selectedGroup();
+    const prog = $("#programme").value, other = $("#programmeOther").value.trim();
+
+    $("#groupError").textContent = group ? "" : "Please choose one.";
+    $("#group").setAttribute("aria-invalid", group ? "false" : "true");
+
+    const progMsg = !prog ? (group ? "Please choose your programme or role." : "Choose an option under “I am” first.")
+      : prog === "Other" && !other ? "Please specify your programme or role." : "";
+    $("#programmeError").textContent = progMsg;
+    $("#programme").setAttribute("aria-invalid", !prog && group ? "true" : "false");
+    $("#programmeOther").setAttribute("aria-invalid", prog === "Other" && !other ? "true" : "false");
+
+    const ok = [
+      !!group,
+      setFieldError("name", name.length < 2 ? "Please enter your full name." : ""),
+      setFieldError("email", !email ? "Please enter your registered email."
+        : !validEmail(email, CFG.EMAIL_DOMAIN)
+          ? (CFG.EMAIL_DOMAIN ? `Please use your @${CFG.EMAIL_DOMAIN} email address.` : "That doesn't look like a valid email address.")
+          : ""),
+      !progMsg,
+    ];
+    return ok.every(Boolean);
+  }
+
+  async function postSubmission(payload) {
+    if (!CFG.API_URL) { await new Promise((r) => setTimeout(r, 600)); return { ok: true, demo: true, updated: false }; }
+    // text/plain keeps this a "simple" CORS request, so the browser skips the
+    // preflight that Apps Script can't answer. The script parses the JSON body.
+    const res = await fetch(CFG.API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+    return res.json();
+  }
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    state.attempted = true;
+    $("#formError").textContent = "";
+    const fieldsOk = validateFields();
+    if (!fieldsOk) {
+      const bad = $("[aria-invalid='true']");
+      if (bad) (bad.id === "group" ? $("input", bad) : bad).focus();
+      return;
+    }
+    if (!state.selected.length) {
+      $("#formError").textContent = "Please choose at least one session.";
+      $("#sessionsTitle").scrollIntoView({ block: "start" });
+      return;
+    }
+    const { byId } = state.model;
+    const chosen = state.selected.map((id) => byId[id]).sort((a, b) => a.date.localeCompare(b.date) || toMin(a.start) - toMin(b.start));
+    const payload = {
+      name: $("#name").value.trim(),
+      email: $("#email").value.trim().toLowerCase(),
+      phone: $("#phone").value.trim(),   // optional
+      group: selectedGroup(),
+      programme: programmeValue(),
+      eventIds: chosen.map((ev) => ev.id),
+      website: $("#website").value, // honeypot
+    };
+    const btn = $("#submitBtn");
+    btn.disabled = true; btn.textContent = "Submitting…";
+    try {
+      const res = payload.website ? { ok: true } : await postSubmission(payload);
+      if (!res || !res.ok) throw new Error((res && res.error) || "Something went wrong. Please try again.");
+      store.set({ name: payload.name, email: payload.email, phone: payload.phone, group: payload.group,
+        programmeChoice: $("#programme").value, programmeOther: $("#programmeOther").value.trim(), eventIds: payload.eventIds });
+      showDone(payload, chosen, res);
+    } catch (err) {
+      $("#formError").textContent = err instanceof TypeError
+        ? "We couldn't reach the server. Check your connection and try again."
+        : err.message;
+    } finally {
+      btn.disabled = false; btn.textContent = "Submit my choices";
+    }
+  }
+
+  function showDone(payload, chosen, res) {
+    const first = payload.name.split(/\s+/)[0];
+    $("#doneTitle").textContent = `Thank you, ${first}!`;
+    $("#doneLead").textContent = (res.demo ? "Preview mode, so nothing was saved. " : "") +
+      (res.updated ? "Your choices have been updated. " : "") +
+      `We've noted your interest in ${chosen.length} session${chosen.length > 1 ? "s" : ""}:`;
+    $("#doneList").innerHTML = chosen.map((ev) =>
+      `<li><strong>${esc(ev.title)}</strong><span>${esc(fmtDate(ev.date, { weekday: "short", day: "numeric", month: "short" }))} · ${esc(fmtRange(ev.start, ev.end))}${ev.venue ? " · " + esc(ev.venue) : ""}</span></li>`).join("");
+    $("#form").hidden = true;
+    const t = $(".toast"); if (t) t.classList.remove("show");
+    const done = $("#done"); done.hidden = false;
+    done.scrollIntoView({ block: "center" }); done.focus({ preventScroll: true });
+  }
+
+  /* ---------- countdown ---------- */
+
+  function startCountdown() {
+    if (!CFG.COUNTDOWN_TO) return;
+    const target = new Date(CFG.COUNTDOWN_TO).getTime();
+    if (!(target > Date.now())) return;
+    $("#countdownCard").hidden = false;
+    const tick = () => {
+      let s = Math.max(0, Math.floor((target - Date.now()) / 1000));
+      const parts = { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+      Object.keys(parts).forEach((k) => { $(`[data-cd="${k}"]`).textContent = k === "d" ? parts[k] : String(parts[k]).padStart(2, "0"); });
+    };
+    tick(); setInterval(tick, 1000);
+  }
+
+  /* ---------- data ---------- */
+
+  async function loadData() {
+    if (!CFG.API_URL) return window.SAMPLE_DATA || { events: [], speakers: [] };
+    const res = await fetch(CFG.API_URL + (CFG.API_URL.includes("?") ? "&" : "?") + "action=data");
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || "Could not load sessions");
+    return json;
+  }
+
+  async function boot() {
+    $$("[data-glam-link]").forEach((a) => { a.href = CFG.GLAM_URL; });
+    $("#year").textContent = new Date().getFullYear();
+    renderGroups();
+    setGroup("");
+    if (!CFG.API_URL) $("#previewBadge").hidden = false;
+    if (MODE === "single") $("#sessionsLead").textContent = "Pick the one session you'd most like to attend.";
+    startCountdown();
+    if ($("#countdownCard").hidden) $(".intro-grid").classList.add("intro-grid--single");
+
+    // Broken or missing photos fall back to initials.
+    document.addEventListener("error", (e) => {
+      const img = e.target;
+      if (img.tagName === "IMG" && img.parentElement && img.parentElement.classList.contains("avatar")) {
+        img.parentElement.textContent = img.parentElement.dataset.initials;
+      }
+    }, true);
+
+    try {
+      state.model = normalise(await loadData());
+    } catch (err) {
+      $("#sessions").innerHTML = `<div class="card state-card"><p>We couldn't load the sessions right now.</p>
+        <button type="button" class="btn btn-outline" onclick="location.reload()">Try again</button></div>`;
+      return;
+    }
+    renderHero();
+    renderSessions();
+
+    const last = store.get();
+    if (last) {
+      $("#name").value = last.name || ""; $("#email").value = last.email || ""; $("#phone").value = last.phone || "";
+      if (last.group) setGroup(last.group);
+      if (last.programmeChoice) {
+        $("#programme").value = last.programmeChoice; syncOther();
+        $("#programmeOther").value = last.programmeOther || "";
+      }
+      state.selected = (last.eventIds || []).filter((id) => state.model.byId[id]);
+    }
+    // A link like ?as=alumni preselects "I am" (unless this browser already chose one).
+    const asParam = new URLSearchParams(location.search).get("as");
+    const fromLink = asParam && CFG.GROUPS.find((g) => (g.key || g.id).toLowerCase() === asParam.toLowerCase());
+    if (fromLink && !selectedGroup()) setGroup(fromLink.id);
+    syncSelectionUI();
+
+    // Event delegation for everything inside the session list.
+    const box = $("#sessions");
+    box.addEventListener("change", (e) => { if (e.target.matches("input[type=checkbox]")) toggle(e.target.value, e.target.checked); });
+    box.addEventListener("click", (e) => {
+      const person = e.target.closest(".person");
+      if (person) { openBio(person.dataset.sid); return; }
+      const row = e.target.closest(".glance-row");
+      if (row) {
+        const card = $("#session-" + CSS.escape(row.dataset.goto));
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
+        return;
+      }
+      const card = e.target.closest(".session");
+      if (card && !e.target.closest("label, input, button, a")) {
+        const input = $("input", card);
+        toggle(input.value, !input.checked);
+      }
+    });
+
+    const dlg = $("#bioDialog");
+    $("#bioClose").addEventListener("click", () => dlg.close ? dlg.close() : dlg.removeAttribute("open"));
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+
+    $("#group").addEventListener("change", (e) => {
+      if (e.target.name === "group") { setGroup(e.target.value); if (state.attempted) validateFields(); }
+    });
+    $("#programme").addEventListener("change", () => { syncOther(); if ($("#programme").value === "Other") $("#programmeOther").focus(); });
+    ["name", "email", "phone", "programme", "programmeOther"].forEach((id) => $("#" + id).addEventListener("input", () => { if (state.attempted) validateFields(); }));
+    $("#form").addEventListener("submit", onSubmit);
+    $("#editBtn").addEventListener("click", () => {
+      $("#done").hidden = true; $("#form").hidden = false;
+      $("#sessionsTitle").scrollIntoView({ block: "start" });
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
