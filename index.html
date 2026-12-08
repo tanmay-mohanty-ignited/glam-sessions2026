@@ -46,7 +46,7 @@
     <div class="card intro">
       <p class="eyebrow">Register your interest in 3 steps</p>
       <ol class="steps">
-        <li><span class="step-num">1</span><div><strong>Add your details.</strong> Name, email, phone number and programme.</div></li>
+        <li><span class="step-num">1</span><div><strong>Add your details.</strong> Name, registered email and programme. Phone number is optional.</div></li>
         <li><span class="step-num">2</span><div><strong>Pick your sessions.</strong> Some run at the same time, so you can choose only one session from each overlapping group.</div></li>
         <li><span class="step-num">3</span><div><strong>Submit.</strong> Changed your mind? Submit again with the same email and your new choices replace the old ones.</div></li>
       </ol>
@@ -69,38 +69,35 @@
       <p class="eyebrow">Step 1</p>
       <h2 id="detailsTitle">Your details</h2>
       <div class="card fields">
+        <fieldset class="field field-full">
+          <legend>I am</legend>
+          <div class="segmented" id="group" role="radiogroup" aria-label="I am"></div>
+          <p class="field-error" id="groupError"></p>
+        </fieldset>
         <div class="field">
           <label for="name">Full name</label>
           <input id="name" name="name" type="text" autocomplete="name" maxlength="120" required>
           <p class="field-error" id="nameError"></p>
         </div>
         <div class="field">
-          <label for="email">Email</label>
+          <label for="email">Registered email</label>
           <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@iima.ac.in" required>
-          <p class="field-hint">Your @iima.ac.in address if you have one. Any email works.</p>
+          <p class="field-hint">The email registered with IIMA. Use your @iima.ac.in address if you have one.</p>
           <p class="field-error" id="emailError"></p>
         </div>
         <div class="field">
-          <label for="phone">Phone number</label>
-          <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210" maxlength="25" required>
-          <p class="field-hint">Include the country code if you're outside India.</p>
-          <p class="field-error" id="phoneError"></p>
+          <label for="programme">Programme / Role</label>
+          <!-- Options are filled in by app.js from GROUPS in config.js, based on the "I am" choice. -->
+          <select id="programme" name="programme" required disabled>
+            <option value="" selected disabled>Choose an option under “I am” first</option>
+          </select>
+          <input id="programmeOther" name="programmeOther" type="text" maxlength="60" placeholder="Please specify your programme or role" aria-label="Please specify your programme or role" hidden>
+          <p class="field-error" id="programmeError"></p>
         </div>
         <div class="field">
-          <label for="programme">Programme / Role</label>
-          <select id="programme" name="programme" required>
-            <option value="" selected disabled>Select your programme or role</option>
-            <option>PGP &amp; PGP-FABM</option>
-            <option>PGP DUBAI</option>
-            <option>PGPX</option>
-            <option>BPGP</option>
-            <option>BPGP: BA&amp;AI</option>
-            <option>AGP</option>
-            <option>PhD</option>
-            <option>STAFF (AA / RA)</option>
-            <option>FACULTY</option>
-          </select>
-          <p class="field-error" id="programmeError"></p>
+          <label for="phone">Phone number <span class="optional">(optional)</span></label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210" maxlength="25">
+          <p class="field-hint">Include the country code if you're outside India.</p>
         </div>
         <!-- Honeypot: hidden from people, bots fill it in. -->
         <div class="hp" aria-hidden="true">
