@@ -6,7 +6,7 @@
   "use strict";
 
   const CFG = Object.assign({
-    API_URL: "", GLAM_URL: "", EMAIL_DOMAIN: "iima.ac.in",
+    API_URL: "", GLAM_URL: "", EMAIL_DOMAIN: "",
     SELECTION_MODE: "no-clash", COUNTDOWN_TO: "", PHOTO_DIR: "images/speakers/",
   }, (typeof window !== "undefined" && window.PORTAL_CONFIG) || {});
 
@@ -47,9 +47,11 @@
   const fmtDate = (iso, opts) => parseDate(iso).toLocaleDateString("en-IN",
     opts || { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
+  /** Any valid email. If `domain` is set (e.g. "iima.ac.in"), it must also end with @domain. */
   function validEmail(email, domain) {
-    const re = new RegExp("^[^\\s@]+@" + domain.replace(/\./g, "\\.") + "$", "i");
-    return re.test(String(email).trim());
+    const s = String(email).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) return false;
+    return !domain || new RegExp("@" + domain.replace(/\./g, "\\.") + "$", "i").test(s);
   }
   function validPhone(p) {
     const s = String(p).trim();
@@ -298,8 +300,10 @@
     const programme = $("#programme").value;
     const ok = [
       setFieldError("name", name.length < 2 ? "Please enter your full name." : ""),
-      setFieldError("email", !email ? "Please enter your IIMA email."
-        : !validEmail(email, CFG.EMAIL_DOMAIN) ? `Please use your @${CFG.EMAIL_DOMAIN} email address.` : ""),
+      setFieldError("email", !email ? "Please enter your email address."
+        : !validEmail(email, CFG.EMAIL_DOMAIN)
+          ? (CFG.EMAIL_DOMAIN ? `Please use your @${CFG.EMAIL_DOMAIN} email address.` : "That doesn't look like a valid email address.")
+          : ""),
       setFieldError("phone", !phone ? "Please enter your phone number."
         : !validPhone(phone) ? "That doesn't look like a valid phone number." : ""),
       setFieldError("programme", !programme ? "Please choose your programme or role." : ""),
