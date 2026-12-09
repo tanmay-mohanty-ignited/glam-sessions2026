@@ -297,20 +297,23 @@
   }
   /* ---------- "I am" selector + Programme / Role (options come from GROUPS in config.js) ---------- */
 
+  // Filled from the Options tab of the sheet once data loads; config.js GROUPS is the fallback.
+  let GROUPS = CFG.GROUPS;
+
   const selectedGroup = () => { const r = $("input[name=group]:checked"); return r ? r.value : ""; };
 
   function renderGroups() {
-    $("#group").innerHTML = CFG.GROUPS.map((g) =>
+    $("#group").innerHTML = GROUPS.map((g) =>
       `<label class="seg"><input type="radio" name="group" value="${esc(g.id)}"><span>${esc(g.label || g.id)}</span></label>`).join("");
   }
 
   /** Ticks the group and fills the Programme dropdown with that group's options plus "Other".
    *  Keeps the current programme if it's still in the new list. */
   function setGroup(id) {
-    const g = CFG.GROUPS.find((x) => x.id === id);
+    const g = GROUPS.find((x) => x.id === id);
     $$("input[name=group]").forEach((r) => { r.checked = r.value === id; });
     const sel = $("#programme"), keep = sel.value;
-    const opts = g ? (g.options || []).concat("Other") : [];
+    const opts = g ? (g.options || []).filter((o) => String(o).toLowerCase() !== "other").concat("Other") : [];
     sel.innerHTML = `<option value="" selected disabled>${g ? "Select your programme or role" : "Choose an option under “I am” first"}</option>` +
       opts.map((o) => `<option>${esc(o)}</option>`).join("");
     sel.disabled = !g;
@@ -450,8 +453,8 @@
   async function boot() {
     $$("[data-glam-link]").forEach((a) => { a.href = CFG.GLAM_URL; });
     $("#year").textContent = new Date().getFullYear();
-    renderGroups();
-    setGroup("");
+    const sched = $("#scheduleCard");
+    if (CFG.SCHEDULE_URL) $("#scheduleLink").href = CFG.SCHEDULE_URL; else sched.hidden = true;
     if (!CFG.API_URL) $("#previewBadge").hidden = false;
     if (MODE === "single") $("#sessionsLead").textContent = "Pick the one session you'd most like to attend.";
     startCountdown();
@@ -465,13 +468,19 @@
       }
     }, true);
 
+    let raw;
     try {
-      state.model = normalise(await loadData());
+      raw = await loadData();
+      state.model = normalise(raw);
     } catch (err) {
+      renderGroups(); setGroup("");
       $("#sessions").innerHTML = `<div class="card state-card"><p>We couldn't load the sessions right now.</p>
         <button type="button" class="btn btn-outline" onclick="location.reload()">Try again</button></div>`;
       return;
     }
+    if (Array.isArray(raw.groups) && raw.groups.length) GROUPS = raw.groups;
+    renderGroups();
+    setGroup("");
     renderHero();
     renderSessions();
 
@@ -486,8 +495,10 @@
       state.selected = (last.eventIds || []).filter((id) => state.model.byId[id]);
     }
     // A link like ?as=alumni preselects "I am" (unless this browser already chose one).
-    const asParam = new URLSearchParams(location.search).get("as");
-    const fromLink = asParam && CFG.GROUPS.find((g) => (g.key || g.id).toLowerCase() === asParam.toLowerCase());
+    // Matches a category whose name contains the word: ?as=student → "Current student", ?as=staff → "Faculty / Staff".
+    const asParam = (new URLSearchParams(location.search).get("as") || "").trim().toLowerCase();
+    const fromLink = asParam && GROUPS.find((g) => (g.key && g.key.toLowerCase() === asParam) ||
+      String(g.label || g.id).toLowerCase().includes(asParam));
     if (fromLink && !selectedGroup()) setGroup(fromLink.id);
     syncSelectionUI();
 
