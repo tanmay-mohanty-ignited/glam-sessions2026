@@ -22,7 +22,7 @@ window.PORTAL_CONFIG = {
     {
       featured: true,
       badge: "Alumni only",
-      eyebrow: "IIMA Ventures · 6:30 – 8:00 PM",
+      eyebrow: "IIMA Ventures · Fri 11 Dec · 6:30 – 8:00 PM",
       title: "Alumni Startup-Investor 1:1 Speed Dating",
       text: "A structured, speed-dating style session where alumni startups, founders and investors meet one on one. Hosted by IIMA Ventures as part of GLAM.",
       note: "Exclusively for alumni. This session is not open to current students.",
