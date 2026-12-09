@@ -10,8 +10,36 @@ window.PORTAL_CONFIG = {
   // Set to "iima.ac.in" to allow only IIMA addresses. Must match EMAIL_DOMAIN in Code.gs.
   EMAIL_DOMAIN: "",
 
-  // GLAM sports, cultural & literary schedule, linked at the end of the form. "" hides that card.
-  SCHEDULE_URL: "https://alumniconnect.iima.ac.in/uploads/GLAM-Student-Schedule.pdf",
+  // Link cards at the end of the page (before the red band), shown in this order.
+  // To add one, copy a { ... } block. To remove one, delete its block.
+  //   icon:     "calendar" or "people"
+  //   featured: true = navy highlighted card
+  //   badge:    small label next to the title (e.g. "Alumni only"); "" for none
+  //   note:     a bold line under the text, for who it's for / who it isn't for
+  //   hideFor:  hide the card when the "I am" choice contains any of these words
+  //             (e.g. ["student"] hides it for "Current student")
+  LINKS: [
+    {
+      featured: true,
+      badge: "Alumni only",
+      eyebrow: "IIMA Ventures · 6:30 – 8:00 PM",
+      title: "Alumni Startup-Investor 1:1 Speed Dating",
+      text: "A structured, speed-dating style session where alumni startups, founders and investors meet one on one. Hosted by IIMA Ventures as part of GLAM.",
+      note: "Exclusively for alumni. This session is not open to current students.",
+      button: "Fill the interest form",
+      url: "https://forms.gle/CBaWsmq6JzNQWyFu9",
+      icon: "people",
+      hideFor: ["student"],
+    },
+    {
+      eyebrow: "GLAM",
+      title: "Event Schedule",
+      text: "Every student club-led activity, and where to find it.",
+      button: "View the schedule (PDF)",
+      url: "https://alumniconnect.iima.ac.in/uploads/GLAM-Student-Schedule.pdf",
+      icon: "calendar",
+    },
+  ],
 
   // FALLBACK ONLY. The live "I am" choices and Programme / Role options are read from the
   // Options tab of the Google Sheet. This list is used only in preview mode (no API_URL)
