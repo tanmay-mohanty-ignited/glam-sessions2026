@@ -319,6 +319,7 @@
     sel.disabled = !g;
     sel.value = opts.includes(keep) ? keep : "";
     syncOther();
+    updateLinkVisibility();
   }
 
   /** Shows the "please specify" box only when "Other" is picked. */
@@ -425,6 +426,41 @@
     done.scrollIntoView({ block: "center" }); done.focus({ preventScroll: true });
   }
 
+  /* ---------- link cards (LINKS in config.js) ---------- */
+
+  const LINK_ICONS = {
+    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.8 3.5 2.8 3.5 5.7"/>',
+  };
+
+  let shownLinks = [];
+
+  function renderLinks() {
+    const links = shownLinks = (CFG.LINKS || []).filter((l) => l && l.title && /^https?:\/\//i.test(l.url || ""));
+    $("#linkCards").innerHTML = links.map((l, i) => `
+      <section class="card link-card${l.featured ? " is-featured" : ""}" aria-labelledby="linkTitle${i}">
+        <div class="link-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${LINK_ICONS[l.icon] || LINK_ICONS.calendar}</svg></div>
+        <div class="link-text">
+          ${l.eyebrow ? `<p class="eyebrow">${esc(l.eyebrow)}</p>` : ""}
+          <h2 id="linkTitle${i}">${esc(l.title)}${l.badge ? ` <span class="link-badge">${esc(l.badge)}</span>` : ""}</h2>
+          ${l.text ? `<p class="link-desc">${esc(l.text)}</p>` : ""}
+          ${l.note ? `<p class="link-note">${esc(l.note)}</p>` : ""}
+        </div>
+        <a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.button || "Open")} <span aria-hidden="true">↗</span></a>
+      </section>`).join("");
+    $("#linkCards").hidden = !links.length;
+    updateLinkVisibility();
+  }
+
+  /** Hides cards whose hideFor words match the current "I am" choice (e.g. alumni-only cards for students). */
+  function updateLinkVisibility() {
+    const g = selectedGroup().toLowerCase();
+    $$(".link-card").forEach((card, i) => {
+      const words = (shownLinks[i] && shownLinks[i].hideFor) || [];
+      card.hidden = !!g && words.some((w) => g.includes(String(w).toLowerCase()));
+    });
+  }
+
   /* ---------- countdown ---------- */
 
   function startCountdown() {
@@ -453,8 +489,7 @@
   async function boot() {
     $$("[data-glam-link]").forEach((a) => { a.href = CFG.GLAM_URL; });
     $("#year").textContent = new Date().getFullYear();
-    const sched = $("#scheduleCard");
-    if (CFG.SCHEDULE_URL) $("#scheduleLink").href = CFG.SCHEDULE_URL; else sched.hidden = true;
+    renderLinks();
     if (!CFG.API_URL) $("#previewBadge").hidden = false;
     if (MODE === "single") $("#sessionsLead").textContent = "Pick the one session you'd most like to attend.";
     startCountdown();
