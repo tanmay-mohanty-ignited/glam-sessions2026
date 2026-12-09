@@ -272,19 +272,41 @@ fieldset.field legend { font-weight: 700; font-size: 14px; margin-bottom: 8px; p
 .done-list span { font-size: 13.5px; color: var(--muted); }
 .done-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
 
-/* ---------- schedule link card (end of page, before the red band) ---------- */
-.schedule-card { margin-top: 48px; padding: 26px 30px; display: flex; align-items: center; gap: 22px; }
-.schedule-card[hidden] { display: none; }
-.schedule-icon {
+/* ---------- link cards (end of page, before the red band) ---------- */
+.link-cards { margin-top: 48px; display: grid; gap: 18px; }
+.link-cards[hidden] { display: none; }
+.link-card { padding: 26px 30px; display: flex; align-items: center; gap: 22px; }
+.link-card[hidden] { display: none; }
+.link-icon {
   flex: none; width: 56px; height: 56px; border-radius: 14px; background: var(--tint); color: var(--navy);
   display: grid; place-items: center;
 }
-.schedule-icon svg { width: 28px; height: 28px; }
-.schedule-text { flex: 1; min-width: 0; }
-.schedule-text .eyebrow { margin-bottom: 4px; }
-.schedule-text h2 { font-size: 22px; }
-.schedule-text p:last-child { margin: 6px 0 0; color: var(--muted); }
-.schedule-card .btn { flex: none; }
+.link-icon svg { width: 28px; height: 28px; }
+.link-text { flex: 1; min-width: 0; }
+.link-text .eyebrow { margin-bottom: 4px; }
+.link-text h2 { font-size: 22px; }
+.link-desc { margin: 6px 0 0; color: var(--muted); }
+.link-note { margin: 10px 0 0; font-size: 14px; font-weight: 700; color: var(--brick); }
+.link-card .btn { flex: none; }
+.link-badge {
+  display: inline-block; vertical-align: 3px; margin-left: 8px; padding: 3px 10px; border-radius: 999px;
+  background: var(--cream); color: #8A6100; border: 1px solid var(--cream-ink);
+  font-size: 11.5px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap;
+}
+
+/* Featured (highlighted) link card */
+.link-card.is-featured {
+  background: var(--navy); border-color: var(--navy); color: #fff; padding: 32px 34px;
+  box-shadow: 0 18px 44px rgba(27, 47, 110, .30);
+}
+.is-featured .eyebrow { color: var(--cream-ink); }
+.is-featured h2 { color: #fff; font-size: 24px; }
+.is-featured .link-desc { color: #DCE3F5; }
+.is-featured .link-note { color: var(--cream-ink); }
+.is-featured .link-icon { background: rgba(255, 255, 255, .12); color: #fff; width: 64px; height: 64px; }
+.is-featured .link-icon svg { width: 32px; height: 32px; }
+.is-featured .btn { background: #fff; color: var(--navy); border-color: #fff; font-weight: 700; }
+.is-featured .btn:hover { background: var(--cream); border-color: var(--cream); }
 
 /* ---------- brick band & footer ---------- */
 .brick-band {
@@ -367,9 +389,11 @@ fieldset.field legend { font-weight: 700; font-size: 14px; margin-bottom: 8px; p
   .done { padding: 32px 20px; }
   .bio-dialog { padding: 24px 20px; }
   .bio-head { flex-direction: column; align-items: flex-start; }
-  .schedule-card { flex-direction: column; align-items: flex-start; padding: 22px; gap: 14px; }
-  .schedule-icon { display: none; }
-  .schedule-card .btn { width: 100%; }
+  .link-card { flex-direction: column; align-items: flex-start; padding: 22px; gap: 14px; }
+  .link-icon { display: none; }
+  .link-card .btn { width: 100%; }
+  .link-card.is-featured { padding: 24px 22px; }
+  .is-featured h2 { font-size: 21px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
