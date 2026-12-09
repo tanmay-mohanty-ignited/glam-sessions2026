@@ -272,6 +272,20 @@ fieldset.field legend { font-weight: 700; font-size: 14px; margin-bottom: 8px; p
 .done-list span { font-size: 13.5px; color: var(--muted); }
 .done-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
 
+/* ---------- schedule link card (end of page, before the red band) ---------- */
+.schedule-card { margin-top: 48px; padding: 26px 30px; display: flex; align-items: center; gap: 22px; }
+.schedule-card[hidden] { display: none; }
+.schedule-icon {
+  flex: none; width: 56px; height: 56px; border-radius: 14px; background: var(--tint); color: var(--navy);
+  display: grid; place-items: center;
+}
+.schedule-icon svg { width: 28px; height: 28px; }
+.schedule-text { flex: 1; min-width: 0; }
+.schedule-text .eyebrow { margin-bottom: 4px; }
+.schedule-text h2 { font-size: 22px; }
+.schedule-text p:last-child { margin: 6px 0 0; color: var(--muted); }
+.schedule-card .btn { flex: none; }
+
 /* ---------- brick band & footer ---------- */
 .brick-band {
   background-color: var(--brick-band);
@@ -353,6 +367,9 @@ fieldset.field legend { font-weight: 700; font-size: 14px; margin-bottom: 8px; p
   .done { padding: 32px 20px; }
   .bio-dialog { padding: 24px 20px; }
   .bio-head { flex-direction: column; align-items: flex-start; }
+  .schedule-card { flex-direction: column; align-items: flex-start; padding: 22px; gap: 14px; }
+  .schedule-icon { display: none; }
+  .schedule-card .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
